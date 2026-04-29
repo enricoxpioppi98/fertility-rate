@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Long Decline — Global Fertility, 1950 → Today</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --ink: #16140f;
+    --muted: #6b6457;
+    --rule: #d9d2c3;
+    --line: #1a1a1a;
+    --danger: #c8392a;
+    --danger-soft: rgba(200, 57, 42, 0.08);
+    --accent: #b08a3e;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 400;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .grain::before {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px);
+    background-size: 3px 3px;
+    z-index: 1;
+    mix-blend-mode: multiply;
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 40px 80px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .eyebrow .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--danger);
+    display: inline-block;
+    box-shadow: 0 0 0 4px rgba(200,57,42,0.15);
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: clamp(44px, 7vw, 92px);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    margin: 18px 0 8px;
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--danger);
+  }
+
+  .deck {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(17px, 1.6vw, 21px);
+    color: var(--muted);
+    max-width: 720px;
+    margin: 0 0 36px;
+    font-weight: 300;
+  }
+
+  .meta-row {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 14px 0;
+    margin-bottom: 28px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .meta-row b { color: var(--ink); font-weight: 500; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--rule);
+    margin: 0 0 36px;
+  }
+  .stat {
+    padding: 18px 20px 18px 0;
+    border-right: 1px solid var(--rule);
+  }
+  .stat:last-child { border-right: none; }
+  .stat .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .stat .value {
+    font-family: 'Fraunces', serif;
+    font-size: 38px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .stat .value .unit {
+    font-size: 14px;
+    color: var(--muted);
+    margin-left: 4px;
+    font-family: 'Inter', sans-serif;
+  }
+  .stat .value.danger { color: var(--danger); }
+  .stat .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* ---------- country compare ---------- */
+  .compare-section {
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 22px 0 24px;
+    margin-bottom: 28px;
+  }
+  .compare-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .compare-head .left { display: flex; align-items: baseline; gap: 14px; }
+  .compare-head h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 400;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .compare-head .hint {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .compare-head .clear {
+    background: transparent;
+    border: 1px solid var(--rule);
+    padding: 6px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .compare-head .clear:hover { border-color: var(--ink); color: var(--ink); }
+
+  .preset-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .preset {
+    background: transparent;
+    border: 1px dashed var(--rule);
+    padding: 6px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .preset:hover { border-style: solid; border-color: var(--ink); color: var(--ink); }
+
+  .region-group { margin-bottom: 12px; }
+  .region-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    margin-bottom: 7px;
+    display: block;
+  }
+  .country-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .country-chip {
+    background: transparent;
+    border: 1px solid var(--rule);
+    padding: 5px 11px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    line-height: 1.3;
+  }
+  .country-chip:hover { border-color: var(--ink); }
+  .country-chip .swatch-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--rule);
+    flex-shrink: 0;
+  }
+  .country-chip.active {
+    border-color: var(--ink);
+    background: #faf7f0;
+  }
+  .country-chip.active .swatch-dot { border: none; }
+  .country-chip.loading { opacity: 0.5; cursor: wait; }
+  .country-chip.error {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  /* ---------- chart ---------- */
+  .chart-wrap {
+    position: relative;
+    background: #faf7f0;
+    border: 1px solid var(--rule);
+    padding: 28px 24px 14px;
+    margin-bottom: 18px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 12px;
+    padding: 0 8px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .chart-title {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 400;
+  }
+  .legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .legend .swatch {
+    display: inline-block;
+    width: 18px; height: 2px;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .legend .swatch.line { background: var(--ink); height: 2px; }
+  .legend .swatch.danger {
+    background: repeating-linear-gradient(90deg, var(--danger) 0 4px, transparent 4px 8px);
+    height: 2px;
+  }
+
+  svg { display: block; width: 100%; height: auto; }
+
+  .axis path, .axis line { stroke: #c9c0ac; }
+  .axis text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    fill: var(--muted);
+  }
+  .grid line {
+    stroke: #e6dfce;
+    stroke-dasharray: 1 3;
+  }
+  .grid path { display: none; }
+
+  .area-fill { fill: url(#areaGrad); }
+  .danger-line {
+    stroke: var(--danger);
+    stroke-width: 1.4;
+    stroke-dasharray: 5 4;
+    fill: none;
+  }
+  .danger-band { fill: var(--danger-soft); }
+  .danger-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    fill: var(--danger);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .annotation-line {
+    stroke: var(--ink);
+    stroke-width: 0.6;
+    stroke-dasharray: 2 3;
+    opacity: 0.4;
+  }
+  .annotation-text {
+    font-family: 'Fraunces', serif;
+    font-size: 11.5px;
+    fill: var(--ink);
+    font-style: italic;
+  }
+  .annotation-year {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    fill: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  .country-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .hover-line { stroke: var(--ink); stroke-width: 1; opacity: 0; }
+  .hover-dot { stroke-width: 2; opacity: 0; }
+
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--ink);
+    color: #fdfaf2;
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    opacity: 0;
+    transition: opacity 0.12s;
+    transform: translate(-50%, -110%);
+    white-space: nowrap;
+    z-index: 10;
+    min-width: 180px;
+  }
+  .tooltip .yr {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    margin-bottom: 8px;
+    color: #fdfaf2;
+  }
+  .tooltip .row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 3px 0;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .tooltip .row:first-of-type { border-top: none; }
+  .tooltip .row .left {
+    display: flex; align-items: center; gap: 8px;
+    color: #d5cfbe;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .tooltip .row .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+  .tooltip .row .val {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: #fdfaf2;
+  }
+  .tooltip .row .val.below { color: #e89488; }
+  .tooltip .row .val.above { color: #95c89c; }
+  .tooltip .row .val.na { color: #6b6457; font-size: 12px; }
+
+  .controls {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0 0 22px;
+  }
+  .chip {
+    background: transparent;
+    border: 1px solid var(--rule);
+    padding: 7px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover { border-color: var(--ink); color: var(--ink); }
+  .chip.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  .footnote {
+    margin-top: 28px;
+    border-top: 1px solid var(--rule);
+    padding-top: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .essay {
+    margin-top: 56px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    border-top: 1px solid var(--rule);
+    padding-top: 36px;
+  }
+  .essay h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    margin: 0 0 10px;
+  }
+  .essay p {
+    font-family: 'Fraunces', serif;
+    font-size: 15.5px;
+    color: #2a2620;
+    margin: 0 0 12px;
+    font-weight: 300;
+  }
+
+  @media (max-width: 760px) {
+    .container { padding: 36px 22px 60px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(2) { border-right: none; }
+    .stat { border-bottom: 1px solid var(--rule); }
+    .essay { grid-template-columns: 1fr; gap: 24px; }
+    .chart-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+  }
+</style>
+</head>
+<body class="grain">
+  <div class="container">
+
+    <div class="eyebrow"><span class="dot"></span>A demographic dispatch · Updated 2026</div>
+    <h1>The long <em>decline</em>.</h1>
+    <p class="deck">Three quarters of a century ago, the average woman on Earth had nearly five children. Today she has barely two — and the world has just crossed below the line that keeps a population from shrinking.</p>
+
+    <div class="meta-row">
+      <span><b>Series</b> Total Fertility Rate</span>
+      <span><b>Span</b> 1950 — 2024</span>
+      <span><b>Unit</b> Live births per woman</span>
+      <span><b>Sources</b> UN WPP · World Bank</span>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <!-- ---------- country compare ---------- -->
+    <section class="compare-section">
+      <div class="compare-head">
+        <div class="left">
+          <h2>Compare countries</h2>
+          <span class="hint">Click to overlay · click again to remove</span>
+        </div>
+        <button class="clear" id="clearAll">Clear all</button>
+      </div>
+
+      <div class="preset-row">
+        <button class="preset" data-preset="lowest">↘ Lowest fertility today</button>
+        <button class="preset" data-preset="highest">↗ Highest fertility today</button>
+        <button class="preset" data-preset="g7">G7 economies</button>
+        <button class="preset" data-preset="bric">BRICS</button>
+        <button class="preset" data-preset="korea-niger">Korea vs Niger</button>
+      </div>
+
+      <div id="countryList"></div>
+    </section>
+
+    <div class="controls" id="controls">
+      <button class="chip active" data-range="all">Full Series</button>
+      <button class="chip" data-range="boom">Postwar Boom · 1950–1970</button>
+      <button class="chip" data-range="drop">The Drop · 1970–2000</button>
+      <button class="chip" data-range="cross">The Crossing · 2000–2024</button>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-header">
+        <div class="chart-title">Births per woman</div>
+        <div class="legend">
+          <span><span class="swatch line"></span>World</span>
+          <span><span class="swatch danger"></span>Replacement (2.1)</span>
+        </div>
+      </div>
+      <svg id="chart" viewBox="0 0 1100 540" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="tooltip" id="tt"></div>
+      <div class="footnote">
+        <span>Hover the chart to inspect any year.</span>
+        <span>World series: UN WPP, 1950–2024 · Country series: World Bank, 1960–most-recent.</span>
+      </div>
+    </div>
+
+    <div class="essay">
+      <div>
+        <h3>What the line means.</h3>
+        <p>The <em>total fertility rate</em> is a snapshot, not a forecast: it asks how many children the average woman would have if today's age-specific birth rates held for her entire life. In 1963 the world's answer was 5.1. In 2024 it is 2.23.</p>
+        <p>Below 2.1 — give or take, depending on infant mortality — births no longer keep pace with deaths. Population eventually falls. Migration can blur the math for a country, but not for a planet.</p>
+      </div>
+      <div>
+        <h3>Why countries diverge.</h3>
+        <p>Niger sits near 6. South Korea sits near 0.7. Both are on the same chart, on the same planet, in the same year. The gap reflects everything from female literacy and contraceptive access to housing prices and the price of childcare.</p>
+        <p>What unites the divergence is direction: nearly every country, rich or poor, is falling. The question is only how fast, and where it lands.</p>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+// ====================================================================
+// World series — UN WPP global TFR, annual
+// ====================================================================
+const worldData = [
+  [1950,4.86],[1951,4.91],[1952,4.95],[1953,4.97],[1954,4.96],
+  [1955,4.97],[1956,4.97],[1957,4.99],[1958,5.00],[1959,5.00],
+  [1960,5.01],[1961,5.04],[1962,5.07],[1963,5.10],[1964,5.10],
+  [1965,5.06],[1966,4.99],[1967,4.93],[1968,4.91],[1969,4.89],
+  [1970,4.83],[1971,4.71],[1972,4.55],[1973,4.36],[1974,4.16],
+  [1975,4.05],[1976,3.95],[1977,3.85],[1978,3.78],[1979,3.78],
+  [1980,3.72],[1981,3.69],[1982,3.65],[1983,3.59],[1984,3.55],
+  [1985,3.59],[1986,3.55],[1987,3.50],[1988,3.43],[1989,3.36],
+  [1990,3.31],[1991,3.21],[1992,3.10],[1993,3.04],[1994,2.96],
+  [1995,2.94],[1996,2.86],[1997,2.79],[1998,2.74],[1999,2.71],
+  [2000,2.69],[2001,2.65],[2002,2.62],[2003,2.60],[2004,2.59],
+  [2005,2.58],[2006,2.57],[2007,2.55],[2008,2.54],[2009,2.53],
+  [2010,2.52],[2011,2.50],[2012,2.49],[2013,2.48],[2014,2.48],
+  [2015,2.48],[2016,2.46],[2017,2.43],[2018,2.41],[2019,2.39],
+  [2020,2.32],[2021,2.31],[2022,2.27],[2023,2.25],[2024,2.23]
+].map(d => ({year: d[0], rate: d[1]}));
+
+const REPLACEMENT = 2.1;
+
+// ====================================================================
+// Country list, grouped by region
+// ====================================================================
+const countries = [
+  // Americas
+  {code:'USA', name:'United States',   region:'Americas'},
+  {code:'CAN', name:'Canada',          region:'Americas'},
+  {code:'MEX', name:'Mexico',          region:'Americas'},
+  {code:'BRA', name:'Brazil',          region:'Americas'},
+  {code:'ARG', name:'Argentina',       region:'Americas'},
+  {code:'COL', name:'Colombia',        region:'Americas'},
+  {code:'CHL', name:'Chile',           region:'Americas'},
+  {code:'CUB', name:'Cuba',            region:'Americas'},
+  // Europe
+  {code:'GBR', name:'United Kingdom',  region:'Europe'},
+  {code:'FRA', name:'France',          region:'Europe'},
+  {code:'DEU', name:'Germany',         region:'Europe'},
+  {code:'ITA', name:'Italy',           region:'Europe'},
+  {code:'ESP', name:'Spain',           region:'Europe'},
+  {code:'SWE', name:'Sweden',          region:'Europe'},
+  {code:'NOR', name:'Norway',          region:'Europe'},
+  {code:'NLD', name:'Netherlands',     region:'Europe'},
+  {code:'POL', name:'Poland',          region:'Europe'},
+  {code:'GRC', name:'Greece',          region:'Europe'},
+  {code:'RUS', name:'Russia',          region:'Europe'},
+  {code:'UKR', name:'Ukraine',         region:'Europe'},
+  // Asia
+  {code:'CHN', name:'China',           region:'Asia'},
+  {code:'JPN', name:'Japan',           region:'Asia'},
+  {code:'KOR', name:'South Korea',     region:'Asia'},
+  {code:'IND', name:'India',           region:'Asia'},
+  {code:'PAK', name:'Pakistan',        region:'Asia'},
+  {code:'BGD', name:'Bangladesh',      region:'Asia'},
+  {code:'IDN', name:'Indonesia',       region:'Asia'},
+  {code:'VNM', name:'Vietnam',         region:'Asia'},
+  {code:'PHL', name:'Philippines',     region:'Asia'},
+  {code:'THA', name:'Thailand',        region:'Asia'},
+  {code:'SGP', name:'Singapore',       region:'Asia'},
+  {code:'HKG', name:'Hong Kong',       region:'Asia'},
+  // Middle East
+  {code:'TUR', name:'Türkiye',         region:'Middle East'},
+  {code:'IRN', name:'Iran',            region:'Middle East'},
+  {code:'SAU', name:'Saudi Arabia',    region:'Middle East'},
+  {code:'ISR', name:'Israel',          region:'Middle East'},
+  {code:'EGY', name:'Egypt',           region:'Middle East'},
+  {code:'AFG', name:'Afghanistan',     region:'Middle East'},
+  {code:'YEM', name:'Yemen',           region:'Middle East'},
+  // Africa
+  {code:'NGA', name:'Nigeria',         region:'Africa'},
+  {code:'NER', name:'Niger',           region:'Africa'},
+  {code:'COD', name:'DR Congo',        region:'Africa'},
+  {code:'ETH', name:'Ethiopia',        region:'Africa'},
+  {code:'ZAF', name:'South Africa',    region:'Africa'},
+  {code:'KEN', name:'Kenya',           region:'Africa'},
+  {code:'MLI', name:'Mali',            region:'Africa'},
+  {code:'TCD', name:'Chad',            region:'Africa'},
+  // Oceania
+  {code:'AUS', name:'Australia',       region:'Oceania'},
+  {code:'NZL', name:'New Zealand',     region:'Oceania'},
+];
+
+const PALETTE = [
+  '#2d6a8e', '#a8533e', '#5d7a4a', '#7a4e7a',
+  '#b08a3e', '#3e5e8e', '#4a8a7a', '#8a5a8a',
+  '#5a7a3a', '#9a4a4a', '#3a5a8a', '#6a4a2a'
+];
+
+// In-memory cache of fetched country series
+const seriesCache = {};   // code -> [{year, rate}]
+const selected = new Map(); // code -> color
+let colorIndex = 0;
+
+// ====================================================================
+// Build country list UI
+// ====================================================================
+const listEl = document.getElementById('countryList');
+const regions = [...new Set(countries.map(c => c.region))];
+regions.forEach(region => {
+  const wrap = document.createElement('div');
+  wrap.className = 'region-group';
+  wrap.innerHTML = `<span class="region-label">${region}</span>`;
+  const row = document.createElement('div');
+  row.className = 'country-row';
+  countries.filter(c => c.region === region).forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'country-chip';
+    btn.dataset.code = c.code;
+    btn.innerHTML = `<span class="swatch-dot"></span>${c.name}`;
+    btn.addEventListener('click', () => toggleCountry(c.code));
+    row.appendChild(btn);
+  });
+  wrap.appendChild(row);
+  listEl.appendChild(wrap);
+});
+
+// ====================================================================
+// Stat tiles (world)
+// ====================================================================
+const peak = worldData.reduce((a,b)=>b.rate>a.rate?b:a);
+const latest = worldData[worldData.length-1];
+const first = worldData[0];
+const dropPct = ((latest.rate - first.rate) / first.rate * 100);
+
+const statsEl = document.getElementById('stats');
+[
+  {label:'Peak (World)',  value:peak.rate.toFixed(2), unit:'per woman', sub:`Reached in ${peak.year}`},
+  {label:'1950 Baseline', value:first.rate.toFixed(2), unit:'per woman', sub:'Postwar starting point'},
+  {label:'Today (World)', value:latest.rate.toFixed(2), unit:'per woman', sub:`As of ${latest.year}`, danger: latest.rate < REPLACEMENT},
+  {label:'Total Drop',    value:dropPct.toFixed(0)+'%', unit:'', sub:`Over ${latest.year - first.year} years`}
+].forEach(s => {
+  const el = document.createElement('div');
+  el.className = 'stat';
+  el.innerHTML = `
+    <div class="label">${s.label}</div>
+    <div class="value ${s.danger?'danger':''}">${s.value}<span class="unit">${s.unit}</span></div>
+    <div class="sub">${s.sub}</div>`;
+  statsEl.appendChild(el);
+});
+
+// ====================================================================
+// Chart scaffolding
+// ====================================================================
+const svg = d3.select('#chart');
+const W = 1100, H = 540;
+const margin = {top: 38, right: 90, bottom: 50, left: 50};
+const innerW = W - margin.left - margin.right;
+const innerH = H - margin.top - margin.bottom;
+
+const defs = svg.append('defs');
+const grad = defs.append('linearGradient')
+  .attr('id','areaGrad').attr('x1',0).attr('x2',0).attr('y1',0).attr('y2',1);
+grad.append('stop').attr('offset','0%').attr('stop-color','#1a1a1a').attr('stop-opacity',0.14);
+grad.append('stop').attr('offset','100%').attr('stop-color','#1a1a1a').attr('stop-opacity',0.02);
+
+const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+const x = d3.scaleLinear().range([0, innerW]);
+const y = d3.scaleLinear().range([innerH, 0]);
+
+const grid = g.append('g').attr('class','grid');
+const xAxisG = g.append('g').attr('class','axis').attr('transform',`translate(0,${innerH})`);
+const yAxisG = g.append('g').attr('class','axis');
+
+// danger zone
+const dangerBand = g.append('rect').attr('class','danger-band').attr('x',0).attr('width',innerW);
+const dangerLine = g.append('line').attr('class','danger-line').attr('x1',0).attr('x2',innerW);
+const dangerLabel = g.append('text').attr('class','danger-label')
+  .attr('x', innerW + 8).text('2.1 ↣ Replacement');
+const dangerSub = g.append('text').attr('class','danger-label')
+  .attr('x', innerW + 8).style('opacity',0.55).text('Below = decline');
+
+// world series — area + line (the baseline reference)
+const areaPath = g.append('path').attr('class','area-fill');
+const worldLine = g.append('path')
+  .attr('fill','none').attr('stroke','var(--line)')
+  .attr('stroke-width', 2)
+  .attr('stroke-linejoin','round').attr('stroke-linecap','round');
+
+// country series live in this group
+const countryLayer = g.append('g').attr('class','countries');
+
+// annotations
+const annLayer = g.append('g').attr('class','annotations');
+
+// hover overlay
+const hoverLine = g.append('line').attr('class','hover-line').attr('y1',0).attr('y2',innerH);
+const hoverDots = g.append('g').attr('class','hover-dots');
+
+const overlay = g.append('rect')
+  .attr('width', innerW).attr('height', innerH)
+  .attr('fill','transparent');
+
+const tt = d3.select('#tt');
+const wrapNode = document.querySelector('.chart-wrap');
+
+const annotations = [
+  {year:1963, text:'World peak: 5.10', dy:-8},
+  {year:1979, text:"China's one-child policy", dy:-8},
+  {year:1994, text:'Cairo Conference', dy:-8},
+  {year:2020, text:'Pandemic dip', dy:-8},
+];
+
+// ====================================================================
+// Render
+// ====================================================================
+const ranges = {
+  all:   [1950, 2024],
+  boom:  [1950, 1970],
+  drop:  [1970, 2000],
+  cross: [2000, 2024],
+};
+let currentRange = 'all';
+
+function visibleSeries() {
+  const out = [{
+    code: 'WLD', name: 'World', color: '#16140f',
+    data: worldData, isWorld: true,
+  }];
+  selected.forEach((color, code) => {
+    const data = seriesCache[code];
+    if (!data) return;
+    const country = countries.find(c => c.code === code);
+    out.push({ code, name: country.name, color, data });
+  });
+  return out;
+}
+
+function render() {
+  const domainYears = ranges[currentRange];
+  x.domain(domainYears);
+
+  const series = visibleSeries();
+
+  // y-domain from visible series (clipped to range)
+  let allVals = [];
+  series.forEach(s => {
+    s.data.forEach(d => {
+      if (d.year >= domainYears[0] && d.year <= domainYears[1]) allVals.push(d.rate);
+    });
+  });
+  if (!allVals.length) allVals = [REPLACEMENT];
+  let yMin = Math.max(0.4, Math.floor((d3.min(allVals) - 0.3) * 10) / 10);
+  let yMax = Math.min(8.5, Math.ceil((d3.max(allVals) + 0.3) * 10) / 10);
+  // ensure replacement line is always in view
+  yMin = Math.min(yMin, REPLACEMENT - 0.2);
+  yMax = Math.max(yMax, REPLACEMENT + 0.4);
+  y.domain([yMin, yMax]);
+
+  const t = svg.transition().duration(650).ease(d3.easeCubicInOut);
+
+  // axes
+  const yearSpan = domainYears[1] - domainYears[0];
+  const tickStep = yearSpan > 50 ? 10 : yearSpan > 25 ? 5 : 4;
+  const xTicks = d3.range(Math.ceil(domainYears[0]/tickStep)*tickStep, domainYears[1]+1, tickStep);
+  xAxisG.transition(t).call(d3.axisBottom(x).tickValues(xTicks).tickFormat(d3.format('d')).tickSizeOuter(0));
+  yAxisG.transition(t).call(d3.axisLeft(y).ticks(7).tickFormat(d => d.toFixed(1)).tickSizeOuter(0));
+
+  grid.selectAll('line').remove();
+  grid.selectAll('line').data(y.ticks(7)).join('line')
+    .attr('x1',0).attr('x2',innerW)
+    .attr('y1',d=>y(d)).attr('y2',d=>y(d));
+
+  // danger zone
+  const repY = y(REPLACEMENT);
+  dangerBand.transition(t).attr('y', repY).attr('height', innerH - repY);
+  dangerLine.transition(t).attr('y1', repY).attr('y2', repY);
+  dangerLabel.transition(t).attr('y', repY + 4);
+  dangerSub.transition(t).attr('y', repY + 20);
+
+  const lineGen = d3.line()
+    .defined(d => d.year >= domainYears[0] && d.year <= domainYears[1] && d.rate != null)
+    .x(d=>x(d.year)).y(d=>y(d.rate))
+    .curve(d3.curveMonotoneX);
+
+  const areaGen = d3.area()
+    .defined(d => d.year >= domainYears[0] && d.year <= domainYears[1])
+    .x(d=>x(d.year))
+    .y0(innerH).y1(d=>y(d.rate))
+    .curve(d3.curveMonotoneX);
+
+  // world line + area
+  worldLine.datum(worldData).transition(t).attr('d', lineGen);
+  areaPath.datum(worldData).transition(t)
+    .attr('d', areaGen)
+    .style('opacity', selected.size ? 0 : 1);
+
+  // country lines
+  const cSel = countryLayer.selectAll('g.cseries')
+    .data(series.filter(s => !s.isWorld), d => d.code);
+  cSel.exit().remove();
+  const cEnter = cSel.enter().append('g').attr('class','cseries');
+  cEnter.append('path').attr('class','cline')
+    .attr('fill','none').attr('stroke-width',2)
+    .attr('stroke-linejoin','round').attr('stroke-linecap','round')
+    .attr('opacity', 0);
+  cEnter.append('text').attr('class','country-label').attr('opacity', 0);
+
+  const cMerged = cEnter.merge(cSel);
+  cMerged.select('path.cline')
+    .attr('stroke', d => d.color)
+    .transition(t)
+    .attr('d', d => lineGen(d.data))
+    .attr('opacity', 1);
+
+  cMerged.select('text.country-label')
+    .attr('fill', d => d.color)
+    .transition(t)
+    .attr('opacity', 1)
+    .each(function(d){
+      // place label at the last visible point
+      const visible = d.data.filter(p => p.year >= domainYears[0] && p.year <= domainYears[1] && p.rate != null);
+      if (!visible.length) return;
+      const last = visible[visible.length - 1];
+      d3.select(this)
+        .attr('x', x(last.year) + 6)
+        .attr('y', y(last.rate) + 3)
+        .text(d.name);
+    });
+
+  // annotations only when no countries selected (avoid clutter)
+  const showAnn = selected.size === 0;
+  const visibleAnn = showAnn ? annotations.filter(a => a.year >= domainYears[0] && a.year <= domainYears[1]) : [];
+  const sel = annLayer.selectAll('g.ann').data(visibleAnn, d=>d.year);
+  sel.exit().remove();
+  const enter = sel.enter().append('g').attr('class','ann');
+  enter.append('line').attr('class','annotation-line');
+  enter.append('text').attr('class','annotation-year');
+  enter.append('text').attr('class','annotation-text');
+
+  const merged = enter.merge(sel);
+  merged.select('line').transition(t)
+    .attr('x1', d=>x(d.year)).attr('x2', d=>x(d.year))
+    .attr('y1', d => y(worldData.find(p=>p.year===d.year).rate) - 8)
+    .attr('y2', 14);
+  merged.select('text.annotation-year').transition(t)
+    .attr('x', d=>x(d.year)).attr('y', 12)
+    .attr('text-anchor','middle').text(d=>d.year);
+  merged.select('text.annotation-text').transition(t)
+    .attr('x', d=>x(d.year)).attr('y', 26)
+    .attr('text-anchor','middle').text(d=>d.text);
+}
+
+// ====================================================================
+// Hover / tooltip — multi-series
+// ====================================================================
+const bisect = d3.bisector(d=>d.year).left;
+
+function nearestPoint(series, year) {
+  const data = series.data;
+  if (!data.length) return null;
+  const idx = bisect(data, year);
+  const d0 = data[Math.max(0, idx-1)];
+  const d1 = data[Math.min(data.length-1, idx)];
+  if (!d0 && !d1) return null;
+  return (year - d0.year) > (d1.year - year) ? d1 : d0;
+}
+
+overlay.on('mousemove', function(event){
+  const [mx] = d3.pointer(event, this);
+  const yr = Math.round(x.invert(mx));
+  const domain = x.domain();
+  if (yr < domain[0] || yr > domain[1]) return;
+
+  const series = visibleSeries();
+
+  // hover line
+  const xPos = x(yr);
+  hoverLine.attr('x1', xPos).attr('x2', xPos).style('opacity', 0.35);
+
+  // tooltip rows
+  const rows = series.map(s => {
+    const p = nearestPoint(s, yr);
+    const exact = p && p.year === yr ? p : null;
+    return { ...s, point: exact };
+  });
+
+  // hover dots
+  const dotData = rows.filter(r => r.point);
+  const ds = hoverDots.selectAll('circle').data(dotData, d => d.code);
+  ds.exit().remove();
+  ds.enter().append('circle')
+    .attr('class','hover-dot')
+    .attr('r', 4)
+    .attr('fill', '#faf7f0')
+    .merge(ds)
+    .attr('stroke', d => d.color)
+    .attr('cx', d => x(d.point.year))
+    .attr('cy', d => y(d.point.rate))
+    .style('opacity', 1);
+
+  // build tooltip html
+  let html = `<div class="yr">${yr}</div>`;
+  rows.forEach(r => {
+    if (r.point) {
+      const below = r.point.rate < REPLACEMENT;
+      html += `
+        <div class="row">
+          <span class="left"><span class="dot" style="background:${r.color}"></span>${r.name}</span>
+          <span class="val ${below?'below':'above'}">${r.point.rate.toFixed(2)}</span>
+        </div>`;
+    } else {
+      html += `
+        <div class="row">
+          <span class="left"><span class="dot" style="background:${r.color};opacity:0.3"></span>${r.name}</span>
+          <span class="val na">—</span>
+        </div>`;
+    }
+  });
+  tt.html(html).style('opacity', 1);
+
+  // position
+  const svgRect = svg.node().getBoundingClientRect();
+  const wrapRect = wrapNode.getBoundingClientRect();
+  const scaleX = svgRect.width / W;
+  const scaleY = svgRect.height / H;
+  // anchor near top of chart, slightly right of cursor
+  const anchorX = (margin.left + xPos) * scaleX + (svgRect.left - wrapRect.left);
+  const anchorY = (margin.top + 10) * scaleY + (svgRect.top - wrapRect.top);
+  const ttW = tt.node().offsetWidth;
+  const wrapW = wrapNode.clientWidth;
+  // keep tooltip on-screen
+  let left = anchorX;
+  if (anchorX + ttW/2 > wrapW - 10) left = wrapW - ttW/2 - 10;
+  if (anchorX - ttW/2 < 10) left = ttW/2 + 10;
+  tt.style('left', left + 'px').style('top', anchorY + 'px').style('transform','translate(-50%, 0)');
+});
+
+overlay.on('mouseleave', () => {
+  hoverLine.style('opacity',0);
+  hoverDots.selectAll('circle').style('opacity',0);
+  tt.style('opacity',0);
+});
+
+// ====================================================================
+// Country fetch + toggle
+// ====================================================================
+async function fetchCountry(code) {
+  if (seriesCache[code]) return seriesCache[code];
+  const url = `https://api.worldbank.org/v2/country/${code}/indicator/SP.DYN.TFRT.IN?format=json&per_page=200`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('fetch failed');
+  const json = await res.json();
+  if (!Array.isArray(json) || !json[1]) throw new Error('no data');
+  const data = json[1]
+    .filter(d => d.value != null)
+    .map(d => ({ year: +d.date, rate: +d.value }))
+    .sort((a,b) => a.year - b.year);
+  if (!data.length) throw new Error('empty');
+  seriesCache[code] = data;
+  return data;
+}
+
+async function toggleCountry(code) {
+  const chip = document.querySelector(`.country-chip[data-code="${code}"]`);
+  const dot = chip.querySelector('.swatch-dot');
+
+  if (selected.has(code)) {
+    selected.delete(code);
+    chip.classList.remove('active');
+    dot.style.background = 'transparent';
+    dot.style.border = '1px solid var(--rule)';
+    render();
+    return;
+  }
+
+  // assign next color
+  const usedColors = new Set(selected.values());
+  let color = PALETTE.find(c => !usedColors.has(c)) || PALETTE[colorIndex++ % PALETTE.length];
+  selected.set(code, color);
+
+  chip.classList.add('loading');
+  try {
+    await fetchCountry(code);
+    chip.classList.remove('loading');
+    chip.classList.add('active');
+    dot.style.background = color;
+    dot.style.border = 'none';
+    render();
+  } catch (e) {
+    selected.delete(code);
+    chip.classList.remove('loading');
+    chip.classList.add('error');
+    setTimeout(() => chip.classList.remove('error'), 1800);
+  }
+}
+
+document.getElementById('clearAll').addEventListener('click', () => {
+  selected.forEach((_, code) => {
+    const chip = document.querySelector(`.country-chip[data-code="${code}"]`);
+    const dot = chip.querySelector('.swatch-dot');
+    chip.classList.remove('active');
+    dot.style.background = 'transparent';
+    dot.style.border = '1px solid var(--rule)';
+  });
+  selected.clear();
+  render();
+});
+
+// ====================================================================
+// Presets
+// ====================================================================
+const presets = {
+  'lowest':       ['KOR','HKG','SGP','ITA','JPN'],
+  'highest':      ['NER','TCD','COD','MLI','AFG'],
+  'g7':           ['USA','GBR','FRA','DEU','ITA','JPN','CAN'],
+  'bric':         ['BRA','RUS','IND','CHN','ZAF'],
+  'korea-niger':  ['KOR','NER'],
+};
+
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    // clear current
+    document.getElementById('clearAll').click();
+    const codes = presets[btn.dataset.preset];
+    // add sequentially so colors assign in order
+    for (const code of codes) {
+      await toggleCountry(code);
+    }
+  });
+});
+
+// ====================================================================
+// Range chips
+// ====================================================================
+document.querySelectorAll('.chip[data-range]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.chip[data-range]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentRange = btn.dataset.range;
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
